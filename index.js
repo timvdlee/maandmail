@@ -5,8 +5,8 @@ const MAX_IMAGE_DISPLAY_WIDTH = 600;
 let pendingImageUpload = null;
 
 window.addEventListener("beforeunload", function () {
-    let img_knoppen = document.getElementById("img-knoppen");
-    img_knoppen.querySelectorAll(".remove-button").forEach(e => e.click());
+    saveImagesToIndexedDB("auto").catch(error => console.error("Could not save images:", error));
+    document.querySelectorAll(".uploaded-image").forEach(img => img.src = "");
     localStorage.setItem("closed_content", document.getElementById("content").innerHTML);
 });
 
@@ -24,33 +24,50 @@ async function initialiseerMaandmail() {
     let content = document.getElementById("content");
 
     // Save current content to localStorage when save button is clicked
-    saveBtn.addEventListener("click", () => {
+    saveBtn.addEventListener("click", async () => {
         if (window.confirm("Wil je de huidige inhoud opslaan? Dit overschrijft de huidige opgeslagen inhoud.")) {
-            let img_knoppen = document.getElementById("img-knoppen");
-            img_knoppen.querySelectorAll(".remove-button").forEach(e => e.click());
-
-            localStorage.setItem("content", content.innerHTML);
+            try {
+                await saveImagesToIndexedDB("manual");
+                document.querySelectorAll(".uploaded-image").forEach(img => img.src = "");
+                localStorage.setItem("content", content.innerHTML);
+                await loadImagesFromIndexedDB("manual");
+            } catch (error) {
+                console.error("Could not save images:", error);
+                alert("De afbeeldingen konden niet worden opgeslagen.");
+            }
         }
     });
 
     // Load saved content from localStorage when load button is clicked
-    loadBtn.addEventListener("click", () => {
+    loadBtn.addEventListener("click", async () => {
         if (window.confirm("Wil je de opgeslagen maandmail inladen? Dit overschrijft de huidige inhoud.")) {
             const savedContent = localStorage.getItem("content");
             if (savedContent) {
                 content.innerHTML = savedContent;
                 bindRemoveButtons();
+                try {
+                    await loadImagesFromIndexedDB("manual");
+                } catch (error) {
+                    console.error("Could not load images:", error);
+                    alert("De afbeeldingen konden niet worden geladen.");
+                }
             }
         }
     });
 
     // Load content automatically saved on page close when emergency load button is clicked
-    emergencyLoadBtn.addEventListener("click", () => {
+    emergencyLoadBtn.addEventListener("click", async () => {
         if (window.confirm("Wil je de meest recente afgesloten pagina inladen? Dit overschrijft de huidige inhoud.")) {
             const emergencyContent = localStorage.getItem("closed_content");
             if (emergencyContent) {
                 content.innerHTML = emergencyContent;
                 bindRemoveButtons();
+                try {
+                    await loadImagesFromIndexedDB("auto");
+                } catch (error) {
+                    console.error("Could not load images:", error);
+                    alert("De afbeeldingen konden niet worden geladen.");
+                }
             }
         }
     });
@@ -275,6 +292,121 @@ function addRemoveButton(id, button_dest, button_text) {
 
 function removeAllWithId(element) {
     document.querySelectorAll(`[data-id="${element.dataset.id}"]`).forEach(e => e.remove());
+}
+
+
+function openImagesDatabase(databaseName) {
+    return new Promise((resolve, reject) => {
+        const request = indexedDB.open(databaseName);
+        request.onerror = () => reject(request.error);
+        request.onupgradeneeded = () => {
+            const db = request.result;
+            if (!db.objectStoreNames.contains("images")) {
+                db.createObjectStore("images", { keyPath: "id" });
+            }
+        };
+        request.onsuccess = () => {
+            const db = request.result;
+            if (db.objectStoreNames.contains("images")) {
+                resolve(db);
+                return;
+            }
+
+            const version = db.version + 1;
+            db.close();
+            const upgradeRequest = indexedDB.open(databaseName, version);
+            upgradeRequest.onerror = () => reject(upgradeRequest.error);
+            upgradeRequest.onblocked = () => reject(new Error(`Upgrade blocked for database: ${databaseName}`));
+            upgradeRequest.onupgradeneeded = () => {
+                const upgradedDb = upgradeRequest.result;
+                if (!upgradedDb.objectStoreNames.contains("images")) {
+                    upgradedDb.createObjectStore("images", { keyPath: "id" });
+                }
+            };
+            upgradeRequest.onsuccess = () => {
+                const upgradedDb = upgradeRequest.result;
+                if (!upgradedDb.objectStoreNames.contains("images")) {
+                    upgradedDb.close();
+                    reject(new Error(`Could not create images store for database: ${databaseName}`));
+                    return;
+                }
+                resolve(upgradedDb);
+            };
+        };
+    });
+}
+
+async function saveImagesToIndexedDB(saveLocation = "manual") {
+    const images = Array.from(document.querySelectorAll(".uploaded-image"), img => ({
+        id: img.dataset.id,
+        src: img.src
+    }));
+    const db = await openImagesDatabase(saveLocation);
+
+    return new Promise((resolve, reject) => {
+        let transaction;
+        try {
+            transaction = db.transaction("images", "readwrite");
+            const store = transaction.objectStore("images");
+            store.clear();
+            for (const image of images) {
+                store.put(image);
+            }
+        } catch (error) {
+            db.close();
+            reject(error);
+            return;
+        }
+
+        transaction.oncomplete = () => {
+            db.close();
+            resolve();
+        };
+        transaction.onerror = () => {
+            db.close();
+            reject(transaction.error || new Error("Could not save images"));
+        };
+        transaction.onabort = () => {
+            db.close();
+            reject(transaction.error || new Error("Image database transaction aborted"));
+        };
+    });
+}
+
+function loadImagesFromIndexedDB(saveLocation = "manual") {
+    return openImagesDatabase(saveLocation).then(db => new Promise((resolve, reject) => {
+        let transaction;
+        let getImagesRequest;
+        try {
+            transaction = db.transaction("images", "readonly");
+            getImagesRequest = transaction.objectStore("images").getAll();
+        } catch (error) {
+            db.close();
+            reject(error);
+            return;
+        }
+
+        getImagesRequest.onsuccess = () => {
+            const images = getImagesRequest.result;
+            const imagesById = new Map(images.map(image => [image.id, image.src]));
+
+            for (const img of document.querySelectorAll(".uploaded-image")) {
+                const src = imagesById.get(img.dataset.id);
+                if (src) img.src = src;
+            }
+
+            db.close();
+            resolve(images);
+        };
+        getImagesRequest.onerror = () => {
+            db.close();
+            reject(getImagesRequest.error || new Error("Could not load images"));
+        };
+        transaction.onabort = () => {
+            db.close();
+            reject(transaction.error || new Error("Image database transaction aborted"));
+        };
+    }));
 }
 
 function addImage() {
