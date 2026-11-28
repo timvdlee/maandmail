@@ -179,9 +179,9 @@ async function addActiviteitAutomatic() {
             const activiteit = activiteiten[Number(select.dataset.index)];
             let clone;
             if (select.value === "ssl") {
-                clone = addOpkomst();
+                clone = addOpkomst(removeText = `Verwijder: ${getActiviteitDatum(activiteit)}`);
             } else if (select.value === "ssn") {
-                clone = addActiviteitSSN();
+                clone = addActiviteitSSN(removeText = `Verwijder: ${getActiviteitDatum(activiteit)}`);
             } else {
                 return;
             }
@@ -523,10 +523,10 @@ function handleImageUpload(event) {
     image.src = objectUrl;
 }
 
-function addOpkomst() {
+function addOpkomst(removeText = "Opkomst verwijderen") {
     let id = crypto.randomUUID();
     addTemplate(id, "opkomst-template", "ssl-activiteiten");
-    addRemoveButton(id, "ssl-knoppen", "Opkomst verwijderen");
+    addRemoveButton(id, "ssl-knoppen", removeText);
     return document.getElementById(id); // Return the clone for further manipulation if needed
 }
 
@@ -542,10 +542,10 @@ function addActiviteitSSL() {
     addRemoveButton(id, "ssl-knoppen", "Activiteit verwijderen");
 }
 
-function addActiviteitSSN() {
+function addActiviteitSSN(removeText = "Activiteit verwijderen") {
     let id = crypto.randomUUID();
     addTemplate(id, "activiteit-template", "ssn-activiteiten");
-    addRemoveButton(id, "ssn-knoppen", "Activiteit verwijderen");
+    addRemoveButton(id, "ssn-knoppen", removeText);
     return document.getElementById(id);
 }
 
