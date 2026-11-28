@@ -121,32 +121,83 @@ function automaticMonthDetection() {
     monthElement.innerHTML = "Maandmail " + month;
 }
 
-async function addOpkomstAutomatic() {
-    if (!confirm("Opkomsten zullen automatisch worden opgehaald vanuit de groepsagenda. Alle huidige opkomsten in de maandmail zullen worden verwijderd. Wil je doorgaan?")) {
+async function addActiviteitAutomatic() {
+    const dialog = document.getElementById("automatic-activities-dialog");
+    const list = document.getElementById("automatic-activities-list");
+    const confirmButton = document.getElementById("automatic-activities-confirm");
+    list.textContent = "Activiteiten ophalen...";
+    confirmButton.disabled = true;
+    dialog.showModal();
+
+    let activiteiten;
+    try {
+        activiteiten = await haalActiviteitenHuidigeMaandOp();
+    } catch (error) {
+        console.error("Error fetching events:", error);
+        alert("Er is een fout opgetreden bij het ophalen van de activiteiten.");
+        dialog.close();
         return;
     }
-    const ssl_knoppen = document.getElementById("ssl-knoppen");
-    // Verwijder alle huidige opkomsten
-    const activiteiten = await haalActiviteitenHuidigeMaandOp();
 
-    if (!activiteiten || activiteiten.length === 0) {
+    if (!activiteiten) {
+        dialog.close();
+        return;
+    }
+    if (activiteiten.length === 0) {
+        list.textContent = "Geen activiteiten gevonden.";
         return;
     }
 
-    ssl_knoppen.querySelectorAll(".remove-button").forEach(e => e.click());
+    list.replaceChildren();
+    let dialogMonthMarker = document.getElementById("dialogMonthMarker");
+    dialogMonthMarker.innerHTML = `Activiteiten opgehaald van <b>${getSelectedMonthAsDateObject().toLocaleString("nl-NL", { month: "long", year: "numeric" })}</b>`;
+    activiteiten.forEach((activiteit, index) => {
+        const row = document.createElement("div");
+        row.className = "automatic-activity";
 
-    for (const activiteit of activiteiten) {
-        let clone = addOpkomst();
+        const description = document.createElement("span");
+        description.textContent = `${activiteit.titel} — ${getActiviteitDatum(activiteit)}`;
 
-        clone.querySelector("#opkomst-titel").textContent = activiteit.titel;
-        if (!activiteit.isHeleDag) {
-            clone.querySelector("#opkomst-datum").textContent = activiteit.singleDateDesc + " " + activiteit.tijd;
-        }else if (activiteit.isHeleDag && activiteit.singleDay) {
-            clone.querySelector("#opkomst-datum").textContent = activiteit.singleDateDesc;
-        }else if (activiteit.isHeleDag && activiteit.multipleDay) {
-            clone.querySelector("#opkomst-datum").textContent = activiteit.multiDateDesc;
-        }
+        const select = document.createElement("select");
+        select.dataset.index = index;
+        select.setAttribute("aria-label", `Doel voor ${activiteit.titel}`);
+        [["ssl", "Sleutelstam Activiteiten"], ["ssn", "Activiteiten van andere studentenstammen"], ["skip", "Niet toevoegen"]]
+            .forEach(([value, label]) => select.add(new Option(label, value)));
+
+        row.append(description, select);
+        list.appendChild(row);
+    });
+
+    confirmButton.disabled = false;
+    confirmButton.onclick = () => {
+        document.querySelectorAll("#ssl-knoppen .remove-button").forEach(button => button.click());
+        document.querySelectorAll("#ssn-knoppen .remove-button").forEach(button => button.click());
+
+        list.querySelectorAll("select").forEach(select => {
+            const activiteit = activiteiten[Number(select.dataset.index)];
+            let clone;
+            if (select.value === "ssl") {
+                clone = addOpkomst();
+            } else if (select.value === "ssn") {
+                clone = addActiviteitSSN();
+            } else {
+                return;
+            }
+
+            const titelSelector = select.value === "ssl" ? "#opkomst-titel" : "#activiteit-titel";
+            const datumSelector = select.value === "ssl" ? "#opkomst-datum" : "#activiteit-datum";
+            clone.querySelector(titelSelector).textContent = activiteit.titel;
+            clone.querySelector(datumSelector).textContent = getActiviteitDatum(activiteit);
+        });
+        dialog.close();
+    };
+}
+
+function getActiviteitDatum(activiteit) {
+    if (!activiteit.isHeleDag) {
+        return `${activiteit.singleDateDesc} ${activiteit.tijd}`;
     }
+    return activiteit.singleDay ? activiteit.singleDateDesc : activiteit.multiDateDesc;
 }
 
 async function haalActiviteitenHuidigeMaandOp() {
@@ -185,7 +236,7 @@ async function haalActiviteitenHuidigeMaandOp() {
     if (!response.ok) {
         console.error(`Error fetching events: ${response.status} ${response.statusText}`);
         alert("Er is een fout opgetreden bij het ophalen van de activiteiten.");
-        return NULL;
+        return null;
     }
     
     const data = await response.json();
@@ -493,6 +544,7 @@ function addActiviteitSSN() {
     let id = crypto.randomUUID();
     addTemplate(id, "activiteit-template", "ssn-activiteiten");
     addRemoveButton(id, "ssn-knoppen", "Activiteit verwijderen");
+    return document.getElementById(id);
 }
 
 function addCommissieMededeling() {

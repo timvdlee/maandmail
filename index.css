@@ -40,3 +40,35 @@
             border-color: black;
             padding: 5px;
         }
+
+        #automatic-activities-dialog {
+            width: min(600px, 90vw);
+            max-height: 80vh;
+            overflow-y: auto;
+            border: 1px solid #888;
+            border-radius: 6px;
+        }
+
+        #automatic-activities-dialog::backdrop {
+            background: rgb(0 0 0 / 50%);
+        }
+
+        .automatic-activity {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1em;
+            padding: .5em 0;
+            border-bottom: 1px solid #ddd;
+        }
+
+        .automatic-activity select {
+            flex-shrink: 0;
+        }
+
+        .automatic-activities-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: .5em;
+            margin-top: 1em;
+        }

@@ -35,16 +35,15 @@
         <table>
             <tr>
                 <td>Selecteer maand:</td>
-                <td>
+                <td class="button-row">
                     <select name="maand" id="maandSelector">
                     </select>
+                    <button class="auto-button" type="button" onclick="addActiviteitAutomatic()">Activiteiten ophalen uit groepsagenda</button>
                 </td>
             </tr>
-
             <tr>
                 <td>Sleutelstam activiteiten:</td>
                 <td id="ssl-knoppen" class="button-row">
-                    <button class="auto-button" type="button" onclick="addOpkomstAutomatic()">Automatisch opkomsten toevoegen</button>
                     <button class="add-button" type="button" onclick="addOpkomst()">Opkomst / Activiteit toevoegen</button>
                     <!-- <button class="add-button" type="button" onclick="addBorrel()">Borrel toevoegen</button> -->
                     <!-- <button class="add-button" type="button" onclick="addActiviteitSSL()">Activiteit toevoegen</button> -->
@@ -440,5 +439,16 @@
     </table>
 </div>
 </div>
+<dialog id="automatic-activities-dialog" aria-labelledby="automatic-activities-title">
+    <h2 id="automatic-activities-title">Activiteiten uit de groepsagenda</h2>
+    <p id="dialogMonthMarker">Activiteiten opgehaald van [PLACEHOLDER]</p>
+        <p>Kies per activiteit waar deze moet worden toegevoegd.</p>
+        <div id="automatic-activities-list"></div>
+        <div class="automatic-activities-actions button-row">
+            <b>LET OP: Alle huidige Sleutelstam en SSN activiteiten zullen worden verwijderd </b>
+            <button id="automatic-activities-confirm" class="add-button" type="button">Bevestigen</button>
+            <button class="remove-button" type="button" onclick="document.getElementById('automatic-activities-dialog').close()">Annuleren</button>
+        </div>
+</dialog>
 </body>
 </html>
