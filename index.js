@@ -4,10 +4,12 @@ const MAX_IMAGE_SOURCE_SIZE = 1200;
 const MAX_IMAGE_DISPLAY_WIDTH = 600;
 let pendingImageUpload = null;
 
-window.addEventListener("beforeunload", function () {
+window.addEventListener("beforeunload", function (event) {
+    event.preventDefault();
     saveImagesToIndexedDB("auto").catch(error => console.error("Could not save images:", error));
     document.querySelectorAll(".uploaded-image").forEach(img => img.src = "");
     localStorage.setItem("closed_content", document.getElementById("content").innerHTML);
+    loadImagesFromIndexedDB("auto").catch(error => console.error("Could not load images:", error));
 });
 
 async function initialiseerMaandmail() {
