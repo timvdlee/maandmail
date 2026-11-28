@@ -158,7 +158,7 @@ async function addActiviteitAutomatic() {
         row.className = "automatic-activity";
 
         const description = document.createElement("span");
-        description.textContent = `${activiteit.titel} — ${getActiviteitDatum(activiteit)}`;
+        description.textContent = `${activiteit.titel} -- ${getActiviteitDatum(activiteit)}`;
 
         const select = document.createElement("select");
         select.dataset.index = index;
